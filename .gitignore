@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+*.db*
+*.sqlite*
+*.log
+data/
+.pytest_cache/
+.coverage
+.streamlit/secrets.toml
+.DS_Store
