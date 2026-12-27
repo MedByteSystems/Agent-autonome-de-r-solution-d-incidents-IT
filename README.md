@@ -1,33 +1,33 @@
 # ARI · Assistant multi-agents pour le diagnostic Windows
 
-ARI helps a support technician investigate a Windows incident on the machine running the application. It combines local observations, similar resolved incidents and language model recommendations. A technician reviews the evidence before authorizing a predefined action.
+[English](README.en.md) · [Guide du technicien](AIMS/README.md) · [Orchestration des agents](AIMS/workflow.py) · [Évaluation](AIMS/evaluation.py)
+
+ARI aide le technicien à identifier la cause d’un incident sur un poste Windows. Les agents recueillent des mesures système et réseau, recherchent des cas similaires déjà résolus et proposent des vérifications ciblées. **Le technicien examine les preuves et autorise chaque intervention.**
 
 **Python · FastAPI · LangGraph · Streamlit · Ollama · SQLite**
 
-[Guide en français](AIMS/README.md) · [Decision graph](AIMS/workflow.py) · [Provider failover](AIMS/providers.py) · [Offline evaluation](AIMS/evaluation.py)
+## Exemple de diagnostic d’une panne d’impression
 
-## Example: a document will not print
+1. **Signalement.** L’utilisateur indique qu’un document reste dans la file d’attente. ARI enregistre l’incident et recherche des cas similaires.
+2. **Diagnostic.** L’agent système vérifie le spouleur d’impression. Si la mesure est indisponible, il ne conclut pas que le service est arrêté.
+3. **Décision.** Le technicien consulte les observations. Il peut intervenir manuellement, refuser la proposition ou autoriser le redémarrage du service lorsque les conditions le permettent.
+4. **Vérification.** ARI contrôle à nouveau l’état du service. Le technicien vérifie ensuite que le document s’imprime avant de clôturer le dossier.
 
-1. **Report.** The user describes what failed. The application records the incident and searches for related cases.
-2. **Investigate.** The system agent checks the print spooler. A missing measurement and a stopped service lead to different conclusions.
-3. **Decide.** The technician reviews the observation, chooses manual handling, declines the proposal or authorizes the predefined repair when eligible.
-4. **Verify.** The application checks the service state again. The technician still needs to confirm that a document actually prints before closing the case.
+Le modèle de langage choisit ses observations dans un catalogue limité. Il ne peut pas fournir de commandes arbitraires à exécuter. Si une API distante devient indisponible, le [mécanisme de basculement](AIMS/providers.py) peut solliciter un modèle local avec Ollama.
 
-A language model can request observations from a bounded catalog. It cannot supply arbitrary commands for execution. If a remote model fails, configured alternatives can include a local Ollama model.
+## Repères dans le code
 
-## Review the implementation
-
-| Question | Code |
+| Question | Modules à consulter |
 | --- | --- |
-| What evidence can the agents request? | [Investigation](AIMS/investigation.py) and [collectors](AIMS/probes.py) |
-| When is a symptom specific enough to match a previous case? | [Evidence matching](AIMS/evidence_match.py) and [diagnostic rules](AIMS/diagnostic.py) |
-| Where does the workflow wait for approval? | [LangGraph workflow](AIMS/workflow.py) and [FastAPI routes](AIMS/api.py) |
-| What happens when two providers return HTTP 503? | [Fallback tests](AIMS/test_routage_relais.py) |
-| How does the technician review a case? | [Streamlit interface](AIMS/interface.py) and [dashboard](AIMS/dashboard_ui.py) |
+| Quelles observations les agents peuvent-ils demander ? | [Investigation](AIMS/investigation.py) et [collecteurs](AIMS/probes.py) |
+| Quand peut-on réutiliser un diagnostic passé ? | [Comparaison des observations](AIMS/evidence_match.py) et [règles de diagnostic](AIMS/diagnostic.py) |
+| Où l’application attend-elle l’accord du technicien ? | [Graphe LangGraph](AIMS/workflow.py) et [routes FastAPI](AIMS/api.py) |
+| Que se passe-t-il si deux fournisseurs renvoient une erreur HTTP 503 ? | [Tests du basculement](AIMS/test_routage_relais.py) |
+| Comment le technicien suit-il un dossier ? | [Interface Streamlit](AIMS/interface.py) et [tableau de bord](AIMS/dashboard_ui.py) |
 
-## Run the offline checks first
+## Tester le diagnostic hors ligne
 
-Use Python 3.11 or 3.12 in a fresh virtual environment. The following checks use synthetic observations, simulated provider responses and a local test service. No API keys, installed model or administrative privileges are needed.
+Utiliser un environnement virtuel Python 3.11 ou 3.12. Les tests reposent sur des observations fictives, des réponses simulées et un service local. Ils ne nécessitent ni clé d’API, ni modèle installé, ni droits d’administration.
 
 ```bash
 cd AIMS
@@ -36,11 +36,11 @@ python evaluation.py
 python -m unittest -v test_signatures test_providers test_aims test_routage_relais.RelaisTests.test_deux_503_puis_reponse_locale test_routage_relais.RelaisTests.test_hors_schema_puis_second_cloud test_routage_relais.RelaisTests.test_ollama_reponse_hors_schema
 ```
 
-The evaluation covers ten predefined observations, including cases where the system should abstain. It checks rule behavior on fixtures. It does not measure accuracy on production tickets. The HTTP 503 test simulates the local model as well as both remote failures.
+Les dix scénarios vérifient les règles de diagnostic, y compris lorsque les preuves sont insuffisantes pour conclure. Ils ne mesurent pas la précision sur des incidents réels. Le test HTTP 503 simule les deux pannes distantes et la réponse du modèle local.
 
-## Start the Windows application
+## Installation sous Windows
 
-Use an isolated Windows workstation with Python 3.11 and the Python launcher. From the repository root in PowerShell:
+Sur un poste de test équipé de Python 3.11 et du lanceur Python, démarrer Ollama. Lors de la première installation, ouvrir PowerShell à la racine du dépôt. Si le fichier `AIMS\.env` existe déjà, conserver sa configuration et sauter la première commande.
 
 ```powershell
 Copy-Item AIMS\.env.example AIMS\.env
@@ -48,10 +48,10 @@ ollama pull llama3.2:3b
 .\demarrer.cmd
 ```
 
-Start the Ollama application before launching ARI. On first launch the script creates a virtual environment and asks you to create a local administrator. Create separate technician and user accounts in **Comptes**. Visit [the interface](http://127.0.0.1:8501) or [the API documentation](http://127.0.0.1:8765/docs). Stop the launcher with Ctrl+C.
+Au premier lancement, le script crée un environnement virtuel et demande de créer un administrateur local. Dans **Comptes**, créer un compte technicien et un compte utilisateur. Ouvrir [l’interface](http://127.0.0.1:8501) ou [la documentation de l’API](http://127.0.0.1:8765/docs). Arrêter le lanceur avec Ctrl+C.
 
-The example configuration selects local inference. To exercise the optional provider chain, configure the primary provider in your private `AIMS/.env` and set `AIMS_LLM_FALLBACKS=ollama`. Remote providers may receive the incident description and filtered observations. Use non-sensitive test data and keep the service on localhost. Network checks can contact configured reference sites even when inference is local.
+## Confidentialité et limites
 
-## Scope
+La configuration proposée utilise un modèle local. Pour tester le basculement, configurer le fournisseur principal dans le fichier privé `AIMS/.env` et définir `AIMS_LLM_FALLBACKS=ollama`. Des fournisseurs distants peuvent recevoir la description de l’incident et des observations filtrées. Utiliser des données fictives et limiter l’accès au poste local. Certains contrôles réseau contactent des sites de référence même avec un modèle local.
 
-This academic prototype diagnoses the local workstation. Actual device behavior, service permissions and print output require Windows testing. Use a test environment for interventions and avoid changing a live workstation for a demonstration.
+Ce prototype académique diagnostique le poste qui héberge l’application. Vérifier les autorisations, les périphériques et les résultats des interventions sur un poste Windows de test.
